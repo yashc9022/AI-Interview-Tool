@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AI Interview</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+  <style>
+    body { background-color: #f8f9fa; }
+    .chat-box {
+      max-width: 700px;
+      margin: 30px auto;
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0px 4px 12px rgba(0,0,0,0.1);
+      height: 70vh;
+      overflow-y: auto;
+    }
+    .message {
+      margin: 10px 0;
+      padding: 12px 18px;
+      border-radius: 18px;
+      max-width: 75%;
+    }
+    .bot {
+      background: #e9ecef;
+      text-align: left;
+    }
+    .user {
+      background: #007bff;
+      color: white;
+      margin-left: auto;
+      text-align: right;
+    }
+    .input-area {
+      max-width: 700px;
+      margin: 15px auto;
+      display: flex;
+      gap: 10px;
+    }
+    #loading {
+      display: none;
+      text-align: center;
+      font-style: italic;
+      color: gray;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2 class="text-center my-4">🤖 AI Interview</h2>
+
+    <!-- Chat box -->
+    <div id="chat" class="chat-box">
+      <div class="message bot">Loading first question...</div>
+    </div>
+
+    <!-- Loading -->
+    <div id="loading">AI is typing...</div>
+
+    <!-- Input -->
+    <div class="input-area">
+      <input type="text" id="answer" class="form-control" placeholder="Type your answer...">
+      <button class="btn btn-primary" onclick="sendAnswer()">Submit</button>
+      <button class="btn btn-danger" onclick="stopInterview()">Stop</button>
+    </div>
+  </div>
+
+  <script>
+    async function loadFirstQuestion() {
+      document.getElementById("loading").style.display = "block";
+      let res = await fetch("/get_next_question", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ response: "" }) // no response yet
+      });
+      let data = await res.json();
+      document.getElementById("loading").style.display = "none";
+
+      if (data.question) {
+        document.getElementById("chat").innerHTML = ""; // clear "loading" text
+        let botMsg = document.createElement("div");
+        botMsg.className = "message bot";
+        botMsg.innerText = data.question;
+        document.getElementById("chat").appendChild(botMsg);
+      } else {
+        alert("Error: " + data.error);
+      }
+    }
+
+    async function sendAnswer() {
+      let ans = document.getElementById("answer").value.trim();
+      if (!ans) return;
+
+      // Add user message
+      let chat = document.getElementById("chat");
+      let userMsg = document.createElement("div");
+      userMsg.className = "message user";
+      userMsg.innerText = ans;
+      chat.appendChild(userMsg);
+      chat.scrollTop = chat.scrollHeight;
+
+      document.getElementById("answer").value = "";
+
+      // Show loading
+      document.getElementById("loading").style.display = "block";
+
+      // Send to backend
+      let res = await fetch("/get_next_question", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ response: ans })
+      });
+      let data = await res.json();
+
+      document.getElementById("loading").style.display = "none";
+
+      // Show AI question
+      if (data.question) {
+        let botMsg = document.createElement("div");
+        botMsg.className = "message bot";
+        botMsg.innerText = data.question;
+        chat.appendChild(botMsg);
+        chat.scrollTop = chat.scrollHeight;
+      } else {
+        alert("Error: " + data.error);
+      }
+    }
+
+    async function stopInterview() {
+      let res = await fetch("/stop_interview", { method: "POST" });
+      let data = await res.json();
+      if (data.redirect) {
+        window.location.href = data.redirect;
+      }
+    }
+
+    // Load first question as soon as page opens
+    window.onload = loadFirstQuestion;
+  </script>
+</body>
+</html>
